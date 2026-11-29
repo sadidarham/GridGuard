@@ -4,8 +4,8 @@ Logistic Regression,Recall,0.87,0.903
 Logistic Regression,F1,0.848,0.876
 Logistic Regression,AUC,0.877,0.907
 Decision Tree,Accuracy,0.836,0.868
-Decision Tree,Recall,0.889,0.921
-Decision Tree,F1,0.873,0.899
+Decision Tree,Recall,0.878,0.913
+Decision Tree,F1,0.872,0.899
 Decision Tree,AUC,0.906,0.932
 Random Forest,Accuracy,0.918,0.942
 Random Forest,Recall,0.95,0.971
