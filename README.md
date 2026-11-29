@@ -31,6 +31,8 @@ Each row is one simulated operating condition of a four-node star grid (one prod
 
 Class balance: 6,380 unstable (63.8%) and 3,620 stable (36.2%).
 
+All 11 input features are roughly uniformly distributed (reaction times about 0.5 to 10, consumer power about -2 to -0.5, price elasticity about 0.05 to 1), as expected from simulated data. A 1.5 x IQR check found 0 outlier values, so no rows or values were removed.
+
 ## Key Methodological Decisions
 
 - **`stab` removed (target leakage).** `stabf` is derived directly from `stab` (positive = unstable, negative = stable). Including it would hand the model the answer. The code asserts that `stab` is never an input.
@@ -96,6 +98,28 @@ This is the same model at a different operating point, not a better model. Wheth
 
 Baseline for context: always predicting "unstable" gives 63.8% accuracy.
 
+**ROC-AUC (tuned models, test set, seed 42)**
+
+AUC measures how well a model ranks unstable conditions above stable ones across all thresholds (0.5 = chance, 1.0 = perfect).
+
+| Model | AUC |
+|---|---|
+| Logistic Regression | 0.892 |
+| Decision Tree | 0.920 |
+| Random Forest | 0.985 |
+
+**95% bootstrap confidence intervals (tuned models, test set, seed 42)**
+
+Computed by resampling the 2,000 test rows with replacement 1,000 times. This reflects test-set sampling noise only, not variation from different train/test splits.
+
+| Model | Accuracy | Recall | F1 | AUC |
+|---|---|---|---|---|
+| Logistic Regression | 0.802 - 0.836 | 0.870 - 0.903 | 0.848 - 0.876 | 0.877 - 0.907 |
+| Decision Tree | 0.836 - 0.868 | 0.889 - 0.921 | 0.873 - 0.899 | 0.906 - 0.932 |
+| Random Forest | 0.918 - 0.942 | 0.950 - 0.971 | 0.936 - 0.955 | 0.981 - 0.988 |
+
+The Random Forest intervals do not overlap with the other two models on any metric. The Logistic Regression and Decision Tree intervals overlap or touch, so this data does not clearly separate those two. All three models were scored on the same test rows, so a paired test would be needed for a firmer comparison.
+
 **Observations**
 - Reaction times (`tau1`-`tau4`) and price elasticities (`g1`-`g4`) show the strongest relationship with instability in the EDA, logistic coefficients, and Random Forest feature importance. Consumer power (`p2`-`p4`) contributes little.
 - The Random Forest is the strongest model by a wide margin. Cross-validation and a 10-seed check agree, with a typical test accuracy of about 0.92 and unstable recall of about 0.96 (seed 42 was slightly favorable at 0.93).
@@ -103,7 +127,7 @@ Baseline for context: always predicting "unstable" gives 63.8% accuracy.
 - The Random Forest's lead likely reflects nonlinear or interaction effects that the linear model cannot capture, but this was not tested directly.
 - Feature importance describes what the model used, not what causes instability.
 
-Figures are in `reports/figures/`: class counts, box plots by stability, correlation heatmap, feature importance, model comparison, confusion matrices (initial and tuned versions), and the decision-threshold trade-off. Result tables are saved as `reports/results_initial.csv` and `reports/results_tuned.csv`.
+Figures are in `reports/figures/`: class counts, histograms, box plots by stability, tau-vs-g scatter plot, correlation heatmap, feature importance, model comparison, confusion matrices (initial and tuned versions), ROC curves, and the decision-threshold trade-off. Result tables are saved as `reports/results_initial.csv`, `reports/results_tuned.csv`, and `reports/ci_tuned.csv`.
 
 ## Project Structure
 
@@ -154,14 +178,30 @@ The notebook (`notebooks/gridguard_analysis.ipynb`) expects `data/raw/Data_for_U
 
 - The data is **simulated** and generated from fixed mathematical assumptions; features are sampled independently (near-zero correlation between them), unlike real grid telemetry.
 - It covers **one four-node star grid**, so results will not automatically generalize to other grid structures or real grids.
-- Headline test results use **one train/test split (seed 42)**, which was slightly favorable; a 10-seed check gives somewhat lower means with small spreads. No formal significance tests or confidence intervals have been computed, and tuned settings were chosen on the seed-42 training set.
+- Headline test results use **one train/test split (seed 42)**, which was slightly favorable; a 10-seed check gives somewhat lower means with small spreads. Bootstrap 95% intervals are reported for the seed-42 test set (test-set sampling noise only), but no formal paired significance tests were run, and tuned settings were chosen on the seed-42 training set.
 - Models are not calibrated for real operational use, and this project does not include voltage, frequency, weather, demand, or time-series data.
 
 ## Status
 
-Completed: data acquisition, inspection, EDA, leakage-safe preprocessing, three models with test-set evaluation, 5-fold cross-validation, hyperparameter tuning, 10-seed check, decision-threshold analysis, feature importance, reusable `src/` pipeline, leakage tests.
+Completed: data acquisition, inspection, EDA (including histograms, outlier check, scatter plot), leakage-safe preprocessing, three models with test-set evaluation, 5-fold cross-validation, hyperparameter tuning, 10-seed check, decision-threshold analysis, ROC-AUC, bootstrap confidence intervals, feature importance, reusable `src/` pipeline, leakage tests.
 
 Still to do: final report.
+
+## Environment
+
+Results were produced on a MacBook Pro (Apple M3 Pro, 18 GB memory, macOS 27.2) in a Python 3.14.8 virtual environment, with all random seeds fixed (`random_state=42` for the main split, seeds 0-9 for the repeated-split check). Key library versions:
+
+| Library | Version |
+|---|---|
+| pandas | 3.1.1 |
+| NumPy | 2.5.4 |
+| scikit-learn | 1.9.1 |
+| matplotlib | 3.11.2 |
+| seaborn | 0.13.2 |
+| joblib | 1.6.0 |
+| pytest | 9.2.0 |
+
+`requirements.txt` pins these versions. All models train in seconds on this machine; no GPU is used.
 
 ## Tools
 
